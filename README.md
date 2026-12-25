@@ -1,47 +1,126 @@
-# Public EV charging in Çankaya, Ankara
+<p align="center">
+  <img src="docs/hacettepe.png" width="52" alt="Hacettepe University">
+</p>
 
-Egemen Erken · Hacettepe University · GMT352 Geographical Information Systems · Fall 2026
+<h1 align="center">Public EV charging in Çankaya, Ankara</h1>
 
-Where can a driver find a public charging station, and which neighbourhoods have none inside their boundaries? This project uses PostgreSQL 15, PostGIS and QGIS to answer both questions.
+<p align="center">
+  <strong>Egemen Erken</strong><br>
+  Hacettepe University · Department of Geomatics Engineering<br>
+  GMT352 Geographical Information Systems · Final project · Fall 2026
+</p>
 
-![Public charging station counts across Çankaya neighbourhoods](maps/public_ev_station_distribution.png)
+<p align="center">
+  <code>PostgreSQL 15</code> &nbsp; <code>PostGIS</code> &nbsp; <code>QGIS</code> &nbsp; <code>SQL</code>
+</p>
 
-## Findings
+Harbiye has one registered electric vehicle charging station. Its operator lists it as private. A driver looking for a public charger must therefore search beyond the neighbourhood boundary. This study compares the distribution of public stations across Çankaya’s 124 neighbourhoods with the results of a distance search from a single location.
 
-Of 124 neighbourhoods, 63 contain at least one public station and 61 contain none. Five of those 61 have private stations only. A driver may still have a nearby option across a neighbourhood boundary.
+![Map of Çankaya showing public station counts by neighbourhood. Pink indicates zero public stations and darker blues indicate higher counts.](maps/public_ev_station_distribution.png)
 
-The inventory contains 393 public and 257 private station records at 606 distinct coordinates. The map counts station IDs, so several records can share a location. For example, Mustafa Kemal has 34 public station records. Three neighbourhoods lack usable population values and are excluded from per-capita comparisons.
+*Figure 1. Public charging stations by neighbourhood. Each station ID counts once, including IDs that share a location. Basemap © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).*
 
-## Data and method
+## Neighbourhood coverage
 
-The station and neighbourhood layers come from a Hacettepe University undergraduate graduation project. The basemap is © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The original provider and redistribution terms of the project layers still need confirmation. The public repository excludes raw layers, data-bearing SQL imports and local QGIS connection files.
+Of the 650 station records in the inventory, 393 are public and 257 are private. These records occupy 606 distinct locations. Mustafa Kemal has the highest public station count, with 34.
 
-The initial address filter retained 641 records. A point-in-polygon check using ST_Covers assigned all 650 to exactly one of the 124 Çankaya polygons. The nine recovered records included three public stations. Geometry is stored in WGS 84 (EPSG:4326). Distance queries cast points to geography and return geodesic metres.
+| Stations recorded within the neighbourhood | Neighbourhoods | Share |
+|---|---:|---:|
+| At least one public station | 63 | 50.8% |
+| Private stations only | 5 | 4.0% |
+| No station | 56 | 45.2% |
+| **Total** | **124** | **100.0%** |
 
-The simulation uses 300 drivers, 350 vehicles, 780 charging points, 600 reservations and 1,000 sessions. It models two hypothetical points per public station in the original 390-station sample. The three additional public stations enter the spatial analysis only. Availability, energy and prices are simulated.
+The 61 neighbourhoods without a public station include five with private facilities. Residents near a boundary may still have a short journey to a public station in the next neighbourhood. Assessing that journey would require road routes and the locations of residential buildings.
 
-## Run in pgAdmin
+### Spatial method
 
-Create a fresh database named `gmt352_ev_charging` with PostGIS available. Execute these files in order. The exact case study requires the two local imports, which are excluded from this repository.
+An address filter initially identified 641 records. I used `ST_Covers` to check the station coordinates against neighbourhood polygons. All 650 points matched exactly one polygon each. The nine additional records included three public stations.
 
-1. [Create the seven tables and indexes](database/schema.sql).
-2. Run the local `import_cankaya_v2.sql` to import the initial 641 records.
-3. [Seed the simulation](database/insert_data.sql) before the boundary correction. The script expects 390 public stations and empty simulation tables.
-4. Run the local `cankaya_650.sql` to load the boundaries and restore nine station records.
-5. [Create the analysis view and run the five queries](queries/spatial_queries.sql). Select a numbered query to inspect its results separately.
+The database stores points and polygons in WGS 84 (EPSG:4326). The distance queries use the PostGIS `geography` type to measure geodesic distance in metres. At the test location (32.8541° E, 39.9208° N), three public stations fall within 500 m and thirteen within 1 km. The closest is Saraçoğlu DC1, 384 m away.
 
-In QGIS, load `public.v_mahalle_erisim` using `id` as the unique key. Style `public_count` with the classes 0, 1–5, 6–13, 14–22 and 23–34.
+### Population and SDG 11
 
-## Design
+Alacaatlı and Kızılırmak each have 28 public stations. Their populations differ substantially, with 36,555 residents in Alacaatlı and 5,149 in Kızılırmak. The corresponding rates are 7.66 and 54.38 public stations per 10,000 residents. Three neighbourhoods lack verified population figures and are excluded from this calculation.
 
-[Requirements](docs/requirements.md) · [ER diagram](diagrams/er_diagram.png) · [Class diagram](diagrams/class_diagram.png) · [Use cases](diagrams/use_case.png) · [Sequence](diagrams/sequence_diagram.png)
+The study relates to sustainable transport under SDG target 11.2. The 50.8% figure gives equal weight to each neighbourhood. UN indicator 11.2.1 measures the share of residents with convenient access to public transport, which the charging inventory cannot establish. See the [literature review and measurement notes](docs/literature_review.md).
 
-![Entity relationships and spatial join](diagrams/er_diagram.png)
+## Database design
 
-## Reproducible test without private files
+The [system requirements](docs/requirements.md) describe the tasks of drivers, station operators and municipal planners. The diagrams follow the numbering in the final report.
 
-In a database named `gmt352_ev_charging` with PostGIS enabled in public, run [the standalone demo](database/synthetic_demo.sql) once in a new pgAdmin Query Tool. It requires permission to create a schema. It creates a separate `gmt352_demo` schema with 200 fictional areas, 390 fictional stations, 300 users, 350 vehicles, 780 points, 600 reservations and 1,000 sessions. A second run will stop if the schema already exists. Keep these records separate from all case-study findings.
+<details>
+<summary>Figure 2 · Use cases by user role</summary>
 
-[Study and SDG measurement](docs/literature_review.md) · [Queries 6–8 for simulated operations](queries/operations.sql)
+![Tasks available to drivers, station operators and municipal planners](diagrams/use_case.png)
 
-Queries 6–8 use the original public schema. For the isolated test only, change the schema prefix in those three queries from `public.` to `gmt352_demo.` in the query editor. The spatial queries rely on the observed case-study data.
+</details>
+
+<details>
+<summary>Figure 3 · Entity relationships and spatial join</summary>
+
+![Seven tables, their keys and the spatial relationship between stations and neighbourhoods](diagrams/er_diagram.png)
+
+</details>
+
+<details>
+<summary>Figure 4 · Class model for the proposed application</summary>
+
+![Class attributes, methods and associations for vehicles, reservations, sessions and charging equipment](diagrams/class_diagram.png)
+
+</details>
+
+<details>
+<summary>Figure 5 · Search for the five nearest public stations</summary>
+
+![Sequence from location selection to the ranked results returned by PostGIS](diagrams/sequence_diagram.png)
+
+</details>
+
+### Observed and simulated records
+
+| Table | Case study (`public`) | Case study source | Synthetic demo (`gmt352_demo`) |
+|---|---:|---|---:|
+| `cankaya_mahalle` | 124 | Neighbourhood boundaries | 200 |
+| `charging_stations` | 650 | Station inventory | 390 |
+| `users` | 300 | Simulation | 300 |
+| `vehicles` | 350 | Simulation | 350 |
+| `charging_points` | 780 | Simulation | 780 |
+| `reservations` | 600 | Simulation | 600 |
+| `charging_sessions` | 1,000 | Simulation | 1,000 |
+
+The simulation assigns one 22 kW AC point and one 100 kW DC point to each of the 390 public stations in the initial sample. The three public stations recovered during the boundary check enter only the spatial analysis. All equipment status, energy use and prices are simulated.
+
+## SQL queries
+
+| File | Queries | Purpose |
+|---|---|---|
+| [Spatial analysis](queries/spatial_queries.sql) | 1–3 | Count stations by access type, identify neighbourhoods without public stations and calculate rates per 10,000 residents. |
+| [Proximity search](queries/spatial_queries.sql) | 4–5 | Rank the five nearest public stations and count those within 500 m and 1 km. |
+| [Operations](queries/operations.sql) | 6–8 | Retrieve a driver’s reservations, sum energy by station and calculate occupied hours per charging point. |
+
+## Running the project in pgAdmin
+
+### Standalone demonstration
+
+The demonstration uses synthetic data throughout. It runs without the original spatial files.
+
+1. Create a database named `gmt352_ev_charging`. Enable PostGIS in the `public` schema with `CREATE EXTENSION IF NOT EXISTS postgis;`.
+2. Open a new Query Tool and run [synthetic_demo.sql](database/synthetic_demo.sql) once. The account needs permission to create a schema. The script stops if `gmt352_demo` already exists.
+3. Check the returned counts against the last column of the table above. To run [queries 6–8](queries/operations.sql) on the demo, replace `public.` with `gmt352_demo.` in the query editor.
+
+The first test driver has three reservations across two vehicles. The 1,000 simulated sessions account for 22,149.3 kWh and 50,000 minutes of charging time.
+
+### Reproducing the Çankaya analysis
+
+The original station inventory and neighbourhood boundaries come from a Hacettepe University undergraduate graduation project. The original provider and redistribution terms remain unconfirmed. The repository excludes the raw files, the two local SQL imports and local QGIS connection settings.
+
+With access to both imports, use a fresh `gmt352_ev_charging` database with PostGIS available. The order matters because the simulation expects the initial 390 public stations.
+
+1. Run [schema.sql](database/schema.sql) to create the seven tables and their indexes.
+2. Run the local `import_cankaya_v2.sql` to load 641 station records.
+3. Run [insert_data.sql](database/insert_data.sql) while the simulation tables are empty.
+4. Run the local `cankaya_650.sql` to load the polygons and add the nine remaining station records.
+5. Run [spatial_queries.sql](queries/spatial_queries.sql) to create the neighbourhood view. Select each numbered query separately to inspect its result.
+
+In QGIS, load `public.v_mahalle_erisim` with `id` as the unique key. Classify `public_count` using the five intervals shown in Figure 1 (0, 1–5, 6–13, 14–22 and 23–34).
